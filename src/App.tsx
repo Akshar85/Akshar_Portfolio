@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { Children, cloneElement, isValidElement, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowDownRight, ArrowUpRight, AtSign, BriefcaseBusiness, Cpu, Github, GraduationCap, House, Mail, Moon, Orbit, Sun, UserRound, Waypoints, Wrench, X } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, AtSign, BriefcaseBusiness, Github, GraduationCap, House, Mail, Moon, Orbit, Sun, UserRound, Waypoints, X } from 'lucide-react'
 import ParticleTitle from './components/ui/particle-title'
 
 type Section = 'home' | 'about' | 'projects' | 'experience' | 'skills' | 'contact'
@@ -11,17 +11,245 @@ const sections: { id: Section; label: string; icon: typeof House; index: string 
 ]
 
 const projects = [
-  { n: '01', title: 'CYBRO', category: 'ROBOTICS · 2025', description: 'A six-wheel rover that translates hand gestures into movement, steering and robotic-arm control.', stack: 'Raspberry Pi / MediaPipe / UDP', url: 'https://github.com/Akshar85' },
-  { n: '02', title: 'Gamma–Gamma DAQ', category: 'RESEARCH · 2025', description: 'Real-time coincidence spectrum acquisition and visualisation, built with the Physical Research Laboratory.', stack: 'C++ / POSIX SHM / Dash', url: 'https://github.com/Akshar85' },
-  { n: '03', title: '3D Music Visualiser', category: 'WEBGL · 2024', description: 'A browser based audio experience where frequency data animates custom 3D scenes in real time.', stack: 'Three.js / Web Audio / FFT', url: 'https://github.com/Akshar85' },
+  { n: '01', title: 'CYBRO', category: 'ROBOTICS · 2025', description: 'A six-wheel rover that translates hand gestures into movement, steering and robotic-arm control.', stack: 'Raspberry Pi / MediaPipe / UDP', image: '/projects/cybro.png', imageAlt: 'CYBRO six-wheel rover with robotic arm, camera, and project technology stack', url: 'https://github.com/Akshar85' },
+  { n: '02', title: 'Gamma–Gamma DAQ', category: 'RESEARCH · 2025', description: 'Real-time coincidence spectrum acquisition and visualisation, built with the Physical Research Laboratory.', stack: 'C++ / POSIX SHM / Dash', image: '/projects/gamma-gamma-daq.png', imageAlt: 'Gamma Gamma data acquisition system with live X, Y, and Z signal plots', url: 'https://github.com/Akshar85' },
+  { n: '03', title: '3D Music Visualiser', category: 'WEBGL · 2024', description: 'A browser based audio experience where frequency data animates custom 3D scenes in real time.', stack: 'Three.js / Web Audio / FFT', image: undefined, imageAlt: 'Abstract audio visualisation preview', url: 'https://github.com/Akshar85' },
 ]
+
+function ProjectsShowcase() {
+  const trackRef = useRef<HTMLDivElement>(null)
+  const pinRef = useRef<HTMLDivElement>(null)
+  const [activeProject, setActiveProject] = useState(0)
+  const reduceMotion = useReducedMotion()
+
+  useEffect(() => {
+    const track = trackRef.current
+    const pin = pinRef.current
+    if (!track || !pin) return
+    let frame = 0
+    const update = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const trackTop = track.getBoundingClientRect().top + window.scrollY - 100
+        const scrollRange = Math.max(1, track.offsetHeight - pin.offsetHeight)
+        const progress = Math.max(0, Math.min(1, (window.scrollY - trackTop) / scrollRange))
+        setActiveProject(Math.round(progress * (projects.length - 1)))
+      })
+    }
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update, { passive: true })
+    update()
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+
+  const jumpToProject = (index: number) => {
+    const track = trackRef.current
+    const pin = pinRef.current
+    if (!track || !pin) return
+    const trackTop = track.getBoundingClientRect().top + window.scrollY - 100
+    const scrollRange = Math.max(1, track.offsetHeight - pin.offsetHeight)
+    window.scrollTo({ top: trackTop + scrollRange * (index / Math.max(1, projects.length - 1)), behavior: reduceMotion ? 'instant' : 'smooth' })
+  }
+
+  const project = projects[activeProject]
+  return <LoadedWords><div className="projects-track" ref={trackRef} style={{ '--project-count': projects.length } as React.CSSProperties}>
+    <div className="project-pin" ref={pinRef}>
+      <nav className="project-index" aria-label="Project slides">
+        <div className="project-progress" aria-hidden="true"><span style={{ transform: `scaleY(${(activeProject + 1) / projects.length})` }}/></div>
+        <div className="project-index-list">{projects.map((item, index) => <button key={item.n} className={`project-index-button ${index === activeProject ? 'is-active' : ''}`} onClick={() => jumpToProject(index)} aria-current={index === activeProject ? 'step' : undefined}><span>{item.n}</span><span>{item.title}</span></button>)}</div>
+      </nav>
+      <div className="project-feature">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.a key={project.n} className="project-feature-card" href={project.url} target="_blank" rel="noopener noreferrer" initial={reduceMotion ? false : { opacity: 0, y: 18, filter: 'blur(5px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={reduceMotion ? undefined : { opacity: 0, y: -12, filter: 'blur(4px)' }} transition={{ duration: reduceMotion ? 0 : .34, ease: [.22, 1, .36, 1] }}>
+            <div className="project-feature-meta"><span>{project.n} / {project.category}</span><span>SCROLL TO EXPLORE</span></div>
+            <div className={`project-visual project-visual-${activeProject}`}>
+              {project.image ? <img className="project-image" src={project.image} alt={project.imageAlt} /> : <div className="project-placeholder" aria-label={project.imageAlt}><span className="visual-orbit visual-orbit-one"/><span className="visual-orbit visual-orbit-two"/><span className="visual-core">{project.n}</span><div className="visual-bars">{Array.from({ length: 19 }, (_, i) => <i key={i} style={{ '--bar-height': `${18 + ((i * 29 + activeProject * 17) % 70)}%` } as React.CSSProperties}/>)}</div></div>}
+              <span className="visual-label">{project.category}</span>
+            </div>
+            <div className="project-feature-copy"><h2>{project.title}</h2><p>{project.description}</p><div className="project-feature-bottom"><span>{project.stack}</span><span className="project-open-link">OPEN PROJECT <ArrowUpRight size={16}/></span></div></div>
+          </motion.a>
+        </AnimatePresence>
+      </div>
+    </div>
+  </div></LoadedWords>
+}
 
 const skillGroups = [
   { name: 'SOFTWARE', skills: ['Python', 'Django', 'REST APIs', 'JavaScript', 'C / C++', 'Java'] },
   { name: 'PHYSICAL SYSTEMS', skills: ['Raspberry Pi', 'Arduino', 'GPIO / I2C', 'ROS 2', 'Motor control', 'Embedded Linux'] },
   { name: 'REAL TIME + VISION', skills: ['Multithreading', 'POSIX shared memory', 'UDP / TCP', 'OpenCV', 'MediaPipe', 'NumPy / FFT'] },
-  { name: 'TOOLS + VISUALS', skills: ['Git', 'Three.js', 'Plotly / Dash', 'PyQt5', 'MySQL', 'AWS'] },
+  { name: 'TOOLS', skills: ['Git', 'Three.js', 'Plotly / Dash', 'PyQt5', 'MySQL', 'AWS'] },
 ]
+
+type ContactField = 'name' | 'phone' | 'email' | 'message'
+type ContactValues = Record<ContactField, string>
+type ContactErrors = Partial<Record<ContactField, string>>
+
+function readSavedTheme(): 'dark' | 'light' {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem('akshar-theme') === 'light' ? 'light' : 'dark'
+  } catch {
+    return 'dark'
+  }
+}
+
+const normalizeContactField = (field: ContactField, value: string) => {
+  const trimmed = value.trim()
+  return field === 'email' ? trimmed.replace(/\.+$/, '') : trimmed
+}
+
+function validateContactField(field: ContactField, rawValue: string): string | undefined {
+  const value = normalizeContactField(field, rawValue)
+  if (field === 'name') {
+    if (!value) return 'Enter your name.'
+    if (value.length < 2) return 'Name must be at least 2 characters.'
+    if (value.length > 100) return 'Name must be 100 characters or fewer.'
+    if (!/^[\p{L}\p{M} .’'-]+$/u.test(value)) return 'Use letters, spaces, hyphens, apostrophes, or periods only.'
+  }
+  if (field === 'phone' && value) {
+    if (!/^\+?[\d\s()-]+$/.test(value)) return 'Use digits, spaces, hyphens, parentheses, and an optional leading +.'
+    const digits = value.replace(/\D/g, '')
+    if (digits.length < 7 || digits.length > 15) return 'Enter 7–15 digits.'
+    if (/^(\d)\1+$/.test(digits)) return 'Enter a phone number with more than one distinct digit.'
+  }
+  if (field === 'email') {
+    if (!value) return 'Enter your email address.'
+    if (value.length > 254) return 'Email must be 254 characters or fewer.'
+    if (/\s/.test(value) || (value.match(/@/g) ?? []).length !== 1 || value.includes('..')) return 'Enter a valid email address.'
+    const [local, domain] = value.split('@')
+    if (!local || local.length > 64 || local.startsWith('.') || local.endsWith('.') || !domain?.includes('.')) return 'Enter a valid email address.'
+    const labels = domain.split('.')
+    if (labels.some(label => !label || label.length > 63 || !/^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i.test(label))) return 'Enter a valid email address.'
+  }
+  if (field === 'message' && !value) return 'Add a short message.'
+  return undefined
+}
+
+function SkillsParticleSphere() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const points = Array.from({ length: 340 }, (_, index) => {
+      const y = 1 - (index / 339) * 2
+      const radius = Math.sqrt(Math.max(0, 1 - y * y))
+      const theta = Math.PI * (3 - Math.sqrt(5)) * index
+      return { x: Math.cos(theta) * radius, y, z: Math.sin(theta) * radius }
+    })
+    let frame = 0
+    let pixelRatio = 1
+    let width = 1
+    let height = 1
+    const resize = () => {
+      const bounds = canvas.getBoundingClientRect()
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
+      width = Math.max(1, bounds.width)
+      height = Math.max(1, bounds.height)
+      canvas.width = Math.round(width * pixelRatio)
+      canvas.height = Math.round(height * pixelRatio)
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+      if (reduced) draw(0)
+    }
+    const draw = (time: number) => {
+      ctx.clearRect(0, 0, width, height)
+      const rotation = reduced ? .4 : time * .00016
+      const cosine = Math.cos(rotation)
+      const sine = Math.sin(rotation)
+      const radius = Math.min(width, height) * .43
+      const light = document.documentElement.dataset.theme === 'light'
+      const ink = light ? '16,16,16' : '255,253,249'
+      const centerX = width / 2
+      const centerY = height / 2
+      const glow = ctx.createRadialGradient(centerX, centerY, radius * .12, centerX, centerY, radius * 1.12)
+      glow.addColorStop(0, 'rgba(111,135,156,.12)')
+      glow.addColorStop(1, 'rgba(111,135,156,0)')
+      ctx.fillStyle = glow
+      ctx.beginPath()
+      ctx.arc(centerX, centerY, radius * 1.12, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(111,135,156,.36)'
+      ctx.lineWidth = .8
+      ctx.beginPath()
+      ctx.arc(centerX, centerY, radius, 0, Math.PI * 2)
+      ctx.stroke()
+      for (const point of points) {
+        const x = point.x * cosine - point.z * sine
+        const z = point.x * sine + point.z * cosine
+        const perspective = 1.9 / (2.8 - z * .45)
+        const px = centerX + x * radius * perspective
+        const py = centerY + point.y * radius * perspective
+        const alpha = .24 + ((z + 1) / 2) * .7
+        ctx.fillStyle = `rgba(${ink},${alpha})`
+        ctx.beginPath()
+        ctx.arc(px, py, .55 + ((z + 1) / 2) * 1.05, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      if (!reduced) frame = requestAnimationFrame(draw)
+    }
+    const observer = new ResizeObserver(resize)
+    observer.observe(canvas)
+    resize()
+    if (!reduced) frame = requestAnimationFrame(draw)
+    return () => { cancelAnimationFrame(frame); observer.disconnect() }
+  }, [])
+  return <canvas ref={canvasRef} className="skills-sphere-canvas" aria-hidden="true" />
+}
+
+function SkillsOrbitSystem() {
+  const orbitScales = [.32, .48, .64, .80]
+  const orbitDurations = [38, 38, 38, 38]
+  return <LoadedWords><div className="skills-orbit-scene">
+    <div className="skills-orbit-system" aria-label="Four rotating skill orbits around a particle sphere">
+      {skillGroups.map((group, orbitIndex) => <div key={group.name} className="skill-orbit-ring" role="group" aria-label={`${group.name}: ${group.skills.join(', ')}`} style={{ '--orbit-scale': orbitScales[orbitIndex], '--orbit-duration': `${orbitDurations[orbitIndex]}s` } as React.CSSProperties}>
+        <span className="skill-orbit-name">{group.name}</span>
+        <div className="skill-orbit-rotor">{group.skills.map((skill, skillIndex) => {
+          const angle = (skillIndex * (360 / group.skills.length) + (orbitIndex % 2 ? 42 : 12)) % 360
+          return <span key={skill} className="orbit-skill-anchor" style={{ '--orbit-angle': `${angle}deg` } as React.CSSProperties}><span className="orbit-skill-label"><span className="orbit-skill-counter">{skill}</span></span></span>
+        })}</div>
+      </div>)}
+      <div className="skills-sphere-core"><SkillsParticleSphere /></div>
+    </div>
+    <p className="skills-orbit-caption">Software · physical systems · real-time vision · tools</p>
+  </div></LoadedWords>
+}
+
+function LoadedWords({ children }: { children: React.ReactNode }) {
+  const sequence = { current: 0 }
+  const wrap = (nodes: React.ReactNode): React.ReactNode => Children.map(nodes, node => {
+    if (typeof node === 'string' || typeof node === 'number') {
+      return String(node).split(/(\s+)/).map((part, index) => {
+        if (!part || /^\s+$/.test(part)) return part
+        const order = sequence.current++
+        return <span key={`word-${order}-${index}`} className="word-animate" style={{ animationDelay: `${250 + Math.min(order, 21) * 34}ms` }}>{part}</span>
+      })
+    }
+    if (!isValidElement<{ children?: React.ReactNode }>(node) || node.props.children == null) return node
+    return cloneElement(node, { children: wrap(node.props.children) })
+  })
+  return <>{wrap(children)}</>
+}
+
+function RevealLine({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
+  const reduceMotion = useReducedMotion()
+  const lineRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const line = lineRef.current
+    if (!line || reduceMotion) return
+    line.classList.add('is-pending')
+    const rect = line.getBoundingClientRect()
+    if (rect.top < window.innerHeight && rect.bottom > 0) {
+      const frame = requestAnimationFrame(() => line.classList.add('is-visible'))
+      return () => cancelAnimationFrame(frame)
+    }
+  }, [reduceMotion])
+  return <span className="reveal-line"><span ref={lineRef} className="reveal-line-text" style={{ transitionDelay: reduceMotion ? '0ms' : `${delay}s` }}>{children}</span></span>
+}
 
 function PortraitParticles({ theme }: { theme: 'dark' | 'light' }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -33,6 +261,8 @@ function PortraitParticles({ theme }: { theme: 'dark' | 'light' }) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0
     let particles: { x: number; y: number; lum: number; radius: number; jx: number; jy: number; sx: number; sy: number; phase: number; drift: number }[] = []
+    const portrait = new Image()
+    portrait.src = '/akshar-portrait.png'
 
     const build = () => {
       const bounds = canvas.getBoundingClientRect()
@@ -46,54 +276,28 @@ function PortraitParticles({ theme }: { theme: 'dark' | 'light' }) {
       source.width = Math.round(width)
       source.height = Math.round(height)
       const sourceCtx = source.getContext('2d', { willReadFrequently: true })
-      if (!sourceCtx) return
+      if (!sourceCtx || !portrait.complete || portrait.naturalWidth === 0) return
       sourceCtx.fillStyle = '#000'
       sourceCtx.fillRect(0, 0, source.width, source.height)
-      const w = source.width, h = source.height, cx = w * .5
-      const sculpture = sourceCtx.createRadialGradient(cx, h * .43, w * .035, cx, h * .43, w * .7)
-      sculpture.addColorStop(0, '#353740')
-      sculpture.addColorStop(.48, '#777982')
-      sculpture.addColorStop(.82, '#e8e9ee')
-      sculpture.addColorStop(1, '#aeb1ba')
-      sourceCtx.fillStyle = sculpture
-
-      // Rounded head and tapered jaw from the reference bust silhouette.
-      sourceCtx.beginPath()
-      sourceCtx.moveTo(cx, h * .075)
-      sourceCtx.bezierCurveTo(w * .32, h * .075, w * .245, h * .15, w * .245, h * .30)
-      sourceCtx.bezierCurveTo(w * .245, h * .43, w * .30, h * .51, w * .395, h * .565)
-      sourceCtx.lineTo(w * .405, h * .645)
-      sourceCtx.lineTo(w * .595, h * .645)
-      sourceCtx.lineTo(w * .605, h * .565)
-      sourceCtx.bezierCurveTo(w * .70, h * .51, w * .755, h * .43, w * .755, h * .30)
-      sourceCtx.bezierCurveTo(w * .755, h * .15, w * .68, h * .075, cx, h * .075)
-      sourceCtx.closePath()
-      sourceCtx.fill()
-
-      // Neck and broad shoulders form the bust base.
-      sourceCtx.beginPath()
-      sourceCtx.moveTo(w * .405, h * .535)
-      sourceCtx.bezierCurveTo(w * .405, h * .64, w * .34, h * .67, w * .25, h * .715)
-      sourceCtx.bezierCurveTo(w * .14, h * .77, w * .035, h * .80, w * .02, h * .94)
-      sourceCtx.lineTo(w * .02, h * .99)
-      sourceCtx.lineTo(w * .98, h * .99)
-      sourceCtx.lineTo(w * .98, h * .94)
-      sourceCtx.bezierCurveTo(w * .965, h * .80, w * .86, h * .77, w * .75, h * .715)
-      sourceCtx.bezierCurveTo(w * .66, h * .67, w * .595, h * .64, w * .595, h * .535)
-      sourceCtx.closePath()
-      sourceCtx.fill()
+      const w = source.width, h = source.height
+      const scale = Math.min(w / portrait.naturalWidth, h / portrait.naturalHeight)
+      const imageWidth = portrait.naturalWidth * scale
+      const imageHeight = portrait.naturalHeight * scale
+      sourceCtx.drawImage(portrait, (w - imageWidth) / 2, (h - imageHeight) / 2, imageWidth, imageHeight)
 
       const pixels = sourceCtx.getImageData(0, 0, source.width, source.height).data
-      const step = 5
+      const step = 3.8
       let seed = 1337
       const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
       particles = []
       for (let y = step / 2; y < h; y += step) for (let x = step / 2; x < w; x += step) {
         const index = (Math.floor(y) * w + Math.floor(x)) * 4
         const lum = .299 * pixels[index] + .587 * pixels[index + 1] + .114 * pixels[index + 2]
-        if (lum < 28) continue
+        // The source photo has a charcoal backdrop. Ignore it so the bust
+        // silhouette and its facial/shirt detail become the live point cloud.
+        if (lum < 46) continue
         const angle = random() * Math.PI * 2, radius = Math.sqrt(random())
-        particles.push({ x, y, lum, radius: Math.max(.8, lum / 255 * step * .48), jx: (random() - .5) * step * 1.45, jy: (random() - .5) * step * 1.45, sx: Math.cos(angle) * w * .34 * radius, sy: Math.sin(angle) * h * .24 * radius + h * (.25 + random() * .75) * .38, phase: random() * Math.PI * 2, drift: 2 + random() * 8 })
+        particles.push({ x, y, lum, radius: .55 + lum / 255 * 1.15, jx: (random() - .5) * step * 1.1, jy: (random() - .5) * step * 1.1, sx: Math.cos(angle) * w * .34 * radius, sy: Math.sin(angle) * h * .24 * radius + h * (.25 + random() * .75) * .38, phase: random() * Math.PI * 2, drift: 1 + random() * 5 })
       }
     }
 
@@ -101,9 +305,9 @@ function PortraitParticles({ theme }: { theme: 'dark' | 'light' }) {
       const bounds = canvas.getBoundingClientRect()
       const width = bounds.width, height = bounds.height
       ctx.clearRect(0, 0, width, height)
-      const pulse = reduced ? .08 : .11 + (Math.sin(time * .0007) + 1) * .055
-      const jitterMix = Math.min(1, pulse * 1.8)
-      const scatterMix = pulse * .6
+      const pulse = reduced ? .025 : .045 + (Math.sin(time * .0007) + 1) * .018
+      const jitterMix = Math.min(1, pulse * 1.1)
+      const scatterMix = pulse * .18
       for (const p of particles) {
         let x = p.x + p.jx * jitterMix + p.sx * scatterMix + Math.sin(time * .0015 + p.phase) * p.drift * scatterMix
         let y = p.y + p.jy * jitterMix + p.sy * scatterMix
@@ -132,9 +336,10 @@ function PortraitParticles({ theme }: { theme: 'dark' | 'light' }) {
     const observer = new ResizeObserver(() => { build(); if (reduced) draw(0) })
     observer.observe(canvas)
     build()
+    portrait.onload = () => { build(); if (reduced) draw(0) }
     if (reduced) draw(0)
     else raf = requestAnimationFrame(draw)
-    return () => { cancelAnimationFrame(raf); observer.disconnect() }
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); portrait.onload = null }
   }, [theme])
 
   const pointAt = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -144,287 +349,146 @@ function PortraitParticles({ theme }: { theme: 'dark' | 'light' }) {
   return <canvas className="portrait-canvas" ref={canvasRef} aria-label="Interactive particle bust portrait" role="img" onPointerMove={pointAt} onPointerDown={pointAt} onPointerLeave={() => { pointer.current.active = false }} onPointerUp={() => { pointer.current.active = false }} />
 }
 
-type MorphParticle = { x: number; y: number; tx: number; ty: number; homeX: number; homeY: number; vx: number; vy: number; r: number; color: string; phase: number; dynamic: boolean }
-
-function ParticleMorphLayer({ active, theme }: { active: Section; theme: 'dark' | 'light' }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const root = document.querySelector('.app-shell')
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d', { alpha: true })
-    if (!root || !canvas || !ctx) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    let particles: MorphParticle[] = []
-    let frame = 0
-    let rebuilding = 0
-    let cycle = 0
-    let pointer = { x: -1000, y: -1000, movedAt: 0 }
-    let running = false
-
-    const setCanvasSize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.ceil(window.innerWidth * dpr)
-      canvas.height = Math.ceil(window.innerHeight * dpr)
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    }
-
-    const draw = () => {
-      running = true
-      const width = window.innerWidth
-      const height = window.innerHeight
-      ctx.clearRect(0, 0, width, height)
-      let unsettled = false
-      for (const p of particles) {
-        const dx = p.tx - p.x
-        const dy = p.ty - p.y
-        p.vx = (p.vx + dx * .14) * .68
-        p.vy = (p.vy + dy * .14) * .68
-        const pointerIsActive = !reduced && performance.now() - pointer.movedAt < 130
-        if (pointerIsActive) {
-          const mx = p.x - pointer.x
-          const my = p.y - pointer.y
-          const distance = Math.hypot(mx, my)
-          if (distance < 46 && distance > 0) {
-            const force = (46 - distance) * (p.dynamic ? .012 : .002)
-            p.vx += mx / distance * force
-            p.vy += my / distance * force
-          }
-        }
-        p.x += p.vx
-        p.y += p.vy
-        if (Math.abs(dx) > .3 || Math.abs(dy) > .3 || Math.abs(p.vx) > .16 || Math.abs(p.vy) > .16) unsettled = true
-        const shimmer = reduced ? 1 : .86 + Math.sin(performance.now() * .0012 + p.phase) * .14
-        ctx.globalAlpha = shimmer * .5
-        ctx.fillStyle = p.color
-        ctx.beginPath()
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      ctx.globalAlpha = 1
-      if (!reduced && (unsettled || performance.now() - pointer.movedAt < 130)) frame = requestAnimationFrame(draw)
-      else {
-        running = false
-        if (!reduced) document.documentElement.classList.remove('particle-morphing')
-      }
-    }
-
-    const start = () => {
-      if (reduced) {
-        for (const p of particles) { p.x = p.tx; p.y = p.ty; p.vx = 0; p.vy = 0 }
-        draw()
-      } else if (!running) frame = requestAnimationFrame(draw)
-    }
-
-    const scheduleParticleCycle = () => {
-      window.clearTimeout(cycle)
-      if (reduced) return
-      cycle = window.setTimeout(() => {
-        const spread = Math.min(window.innerWidth, window.innerHeight) * .08
-        for (const p of particles) {
-          const angle = Math.random() * Math.PI * 2
-          const radius = Math.sqrt(Math.random()) * spread
-          p.tx = p.homeX + Math.cos(angle) * radius
-          p.ty = p.homeY + Math.sin(angle) * radius
-          p.dynamic = true
-        }
-        document.documentElement.classList.add('particle-morphing')
-        start()
-        cycle = window.setTimeout(() => {
-          for (const p of particles) { p.tx = p.homeX; p.ty = p.homeY; p.dynamic = false }
-          document.documentElement.classList.add('particle-morphing')
-          start()
-          scheduleParticleCycle()
-        }, 1450)
-      }, 5200)
-    }
-
-    const rebuild = (assemble = true) => {
-      window.clearTimeout(cycle)
-      cancelAnimationFrame(frame)
-      running = false
-      document.documentElement.classList.remove('particle-rendering')
-      const offscreen = document.createElement('canvas')
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      const width = window.innerWidth
-      const height = window.innerHeight
-      offscreen.width = Math.ceil(width * dpr)
-      offscreen.height = Math.ceil(height * dpr)
-      const paint = offscreen.getContext('2d', { willReadFrequently: true })
-      if (!paint) return
-      paint.setTransform(dpr, 0, 0, dpr, 0, 0)
-      paint.clearRect(0, 0, width, height)
-
-      const drawText = (text: string, x: number, y: number, font: string, color: string, maxWidth?: number, lineHeight = 16) => {
-        paint.font = font
-        paint.fillStyle = color
-        paint.textBaseline = 'middle'
-        const words = text.split(/\s+/)
-        let line = ''
-        let lineY = y
-        for (const word of words) {
-          const next = line ? `${line} ${word}` : word
-          if (maxWidth && line && paint.measureText(next).width > maxWidth) {
-            paint.fillText(line, x, lineY)
-            line = word
-            lineY += lineHeight
-          } else line = next
-        }
-        if (line) paint.fillText(line, x, lineY, maxWidth)
-      }
-
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-      let node = walker.nextNode()
-      const range = document.createRange()
-      while (node) {
-        const textNode = node as Text
-        const parent = textNode.parentElement
-        const value = textNode.data
-        const insideActiveStage = !parent?.closest('.stage') || !!parent.closest(`.stage-${active}`)
-        if (parent && value.trim() && insideActiveStage && !parent.closest('script,style,canvas,[aria-hidden="true"]')) {
-          const style = getComputedStyle(parent)
-          const font = style.font || `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-          const words = /\S+/g
-          let match: RegExpExecArray | null
-          while ((match = words.exec(value)) !== null) {
-            range.setStart(textNode, match.index)
-            range.setEnd(textNode, match.index + match[0].length)
-            const rects = range.getClientRects()
-            for (const rect of rects) {
-              if (rect.width < 1 || rect.height < 1) continue
-              paint.font = font
-              paint.fillStyle = style.color
-              paint.textAlign = 'center'
-              paint.textBaseline = 'middle'
-              paint.fillText(match[0], rect.left + rect.width / 2, rect.top + rect.height / 2, Math.max(1, rect.width))
-            }
-          }
-        }
-        node = walker.nextNode()
-      }
-
-      root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="hidden"]),textarea').forEach(field => {
-        const rect = field.getBoundingClientRect()
-        if (rect.width < 2 || rect.height < 2 || (field.closest('.stage') && !field.closest(`.stage-${active}`))) return
-        const style = getComputedStyle(field)
-        const placeholderStyle = field.value ? style : getComputedStyle(field, '::placeholder')
-        const text = field.value || field.placeholder
-        const x = rect.left + parseFloat(style.paddingLeft || '0')
-        const y = rect.top + rect.height / 2
-        const maxWidth = rect.width - parseFloat(style.paddingLeft || '0') - parseFloat(style.paddingRight || '0')
-        drawText(text, x, y, style.font, placeholderStyle.color || style.color, field instanceof HTMLTextAreaElement ? maxWidth : undefined, parseFloat(style.lineHeight) || 18)
-      })
-
-      const pixels = paint.getImageData(0, 0, offscreen.width, offscreen.height).data
-      const stride = Math.max(1, Math.round(Math.max(2, Math.sqrt(width * height / 650000)) * dpr))
-      const targets: { x: number; y: number; color: string; r: number }[] = []
-      const particleInk = theme === 'dark' ? 'rgba(241,245,249,.98)' : 'rgba(15,23,42,.98)'
-      for (let py = 0; py < offscreen.height; py += stride) {
-        for (let px = 0; px < offscreen.width; px += stride) {
-          const index = (py * offscreen.width + px) * 4
-          const alpha = pixels[index + 3]
-          if (!alpha || alpha < 35) continue
-          targets.push({ x: px / dpr, y: py / dpr, color: particleInk, r: .78 + Math.random() * .58 })
-        }
-      }
-      const limit = 90000
-      const sampleEvery = Math.max(1, Math.ceil(targets.length / limit))
-      particles = targets.filter((_, index) => index % sampleEvery === 0).map(target => {
-        const dynamic = assemble && !reduced
-        const spread = assemble ? (dynamic ? 26 : .4) : 0
-        return { x: target.x + (Math.random() - .5) * spread, y: target.y + (Math.random() - .5) * spread * .65, tx: target.x, ty: target.y, homeX: target.x, homeY: target.y, vx: 0, vy: 0, r: target.r, color: target.color, phase: Math.random() * Math.PI * 2, dynamic }
-      })
-      document.documentElement.classList.add('particle-rendering')
-      if (assemble && !reduced) document.documentElement.classList.add('particle-morphing')
-      else document.documentElement.classList.remove('particle-morphing')
-      setCanvasSize()
-      start()
-      scheduleParticleCycle()
-    }
-
-    const scheduleRebuild = (assemble = true) => {
-      cancelAnimationFrame(rebuilding)
-      rebuilding = requestAnimationFrame(() => rebuild(assemble))
-    }
-    const onScroll = () => scheduleRebuild(false)
-    const onResize = () => scheduleRebuild(false)
-    const onInput = () => scheduleRebuild()
-    const onPointerMove = (event: PointerEvent) => {
-      pointer = { x: event.clientX, y: event.clientY, movedAt: performance.now() }
-      start()
-    }
-    const onPointerLeave = () => { pointer.movedAt = 0; start() }
-    const observer = new MutationObserver(() => scheduleRebuild())
-    observer.observe(root, { subtree: true, childList: true, characterData: true })
-    root.addEventListener('input', onInput, true)
-    root.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', onResize, { passive: true })
-    window.addEventListener('pointermove', onPointerMove, { passive: true })
-    window.addEventListener('pointerup', onPointerLeave)
-    window.addEventListener('pointercancel', onPointerLeave)
-    window.addEventListener('blur', onPointerLeave)
-    document.addEventListener('pointerleave', onPointerLeave)
-    rebuild()
-    document.fonts?.ready.then(() => scheduleRebuild(false))
-    return () => {
-      cancelAnimationFrame(frame)
-      cancelAnimationFrame(rebuilding)
-      window.clearTimeout(cycle)
-      observer.disconnect()
-      root.removeEventListener('input', onInput, true)
-      root.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', onResize)
-      window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerup', onPointerLeave)
-      window.removeEventListener('pointercancel', onPointerLeave)
-      window.removeEventListener('blur', onPointerLeave)
-      document.removeEventListener('pointerleave', onPointerLeave)
-      document.documentElement.classList.remove('particle-rendering')
-      document.documentElement.classList.remove('particle-morphing')
-    }
-  }, [active, theme])
-
-  return <canvas ref={canvasRef} className="particle-morph-layer" aria-hidden="true" />
-}
-
 function App() {
   const reduceMotion = useReducedMotion()
   const [active, setActive] = useState<Section>('home')
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('akshar-theme') as 'dark' | 'light') || 'dark')
+  const [theme, setTheme] = useState<'dark' | 'light'>(readSavedTheme)
   const [menuOpen, setMenuOpen] = useState(false)
+  const scrollRingsRef = useRef<HTMLDivElement>(null)
   const [navPosition, setNavPosition] = useState(() => ({ x: window.innerWidth / 2, y: window.innerHeight - 58 }))
   const navDrag = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null)
   const skipNavClick = useRef(false)
   const [sent, setSent] = useState(false)
-  const [formErrors, setFormErrors] = useState<Partial<Record<'name' | 'phone' | 'email' | 'message', string>>>({})
-  const section = sections.find((s) => s.id === active)!
-  useEffect(() => { document.documentElement.dataset.theme = theme; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b1220' : '#f8fafc'); localStorage.setItem('akshar-theme', theme) }, [theme])
+  const [contactValues, setContactValues] = useState<ContactValues>({ name: '', phone: '', email: '', message: '' })
+  const [formErrors, setFormErrors] = useState<ContactErrors>({})
+  const formValid = !validateContactField('name', contactValues.name) && !validateContactField('phone', contactValues.phone) && !validateContactField('email', contactValues.email) && !validateContactField('message', contactValues.message)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable="true"]')) return; const i = sections.findIndex(s => s.id === active); if (e.key === 'ArrowRight') setActive(sections[(i + 1) % sections.length].id); if (e.key === 'ArrowLeft') setActive(sections[(i + sections.length - 1) % sections.length].id); if (e.key === 'Escape') setMenuOpen(false) }
+    document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#101010' : '#fffdf9')
+    try { window.localStorage.setItem('akshar-theme', theme) } catch { /* Theme remains usable when browser storage is blocked. */ }
+  }, [theme])
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    const radius = 210
+    let pointer: { x: number; y: number } | null = null
+    let frame = 0
+    const reset = () => {
+      pointer = null
+      if (frame) cancelAnimationFrame(frame)
+      frame = 0
+      document.querySelectorAll<HTMLButtonElement>('.app-shell button').forEach(button => button.style.setProperty('--button-proximity', '1'))
+    }
+    const update = () => {
+      frame = 0
+      if (!pointer) return
+      document.querySelectorAll<HTMLButtonElement>('.app-shell button').forEach(button => {
+        const rect = button.getBoundingClientRect()
+        const distance = Math.hypot(pointer!.x - (rect.left + rect.width / 2), pointer!.y - (rect.top + rect.height / 2))
+        const proximity = Math.max(0, 1 - distance / radius)
+        button.style.setProperty('--button-proximity', (1 + proximity * .18).toFixed(3))
+      })
+    }
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return
+      pointer = { x: event.clientX, y: event.clientY }
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    const onPointerOut = (event: PointerEvent) => { if (!event.relatedTarget) reset() }
+    document.addEventListener('pointermove', onPointerMove, { passive: true })
+    document.addEventListener('pointerout', onPointerOut, { passive: true })
+    window.addEventListener('blur', reset)
+    return () => {
+      document.removeEventListener('pointermove', onPointerMove)
+      document.removeEventListener('pointerout', onPointerOut)
+      window.removeEventListener('blur', reset)
+      reset()
+    }
+  }, [])
+  const scrollToSection = (id: Section) => {
+    const target = document.getElementById(`section-${id}`)
+    if (!target) return
+    const headerOffset = window.innerWidth <= 700 ? 66 : 82
+    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - headerOffset, behavior: reduceMotion ? 'instant' : 'smooth' })
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable="true"]')) return
+      const i = sections.findIndex(s => s.id === active)
+      const next = e.key === 'ArrowRight' ? sections[(i + 1) % sections.length] : e.key === 'ArrowLeft' ? sections[(i + sections.length - 1) % sections.length] : null
+      if (next) scrollToSection(next.id)
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey)
-  }, [active])
-  const navigate = (id: Section) => { setActive(id); setMenuOpen(false) }
+  }, [active, reduceMotion])
+  useEffect(() => {
+    const update = () => {
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+      const progress = Math.max(0, Math.min(1, window.scrollY / maxScroll))
+      const rings = scrollRingsRef.current
+      if (rings) {
+        rings.style.setProperty('--scroll-progress', progress.toFixed(4))
+        rings.style.transform = reduceMotion ? 'translateY(-50%)' : `translateY(calc(-50% + ${(progress - .5) * 18}px))`
+        rings.querySelectorAll<HTMLElement>('[data-ring]').forEach((ring, index) => {
+          const direction = index % 2 ? -1 : 1
+          const rotation = reduceMotion ? 0 : progress * 300 * direction
+          const scale = reduceMotion ? 1 : 1 + Math.sin(progress * Math.PI) * .045
+          ring.style.transform = `rotate(${rotation}deg) scale(${scale})`
+        })
+      }
+      const marker = window.innerHeight * .34
+      const visible = [...document.querySelectorAll<HTMLElement>('.scroll-section')].filter(node => node.getBoundingClientRect().top <= marker).at(-1)
+      const id = visible?.dataset.section as Section | undefined
+      if (id) setActive(id)
+      document.querySelectorAll<HTMLElement>('.reveal-line-text.is-pending:not(.is-visible), .scroll-reveal-pending:not(.scroll-reveal-visible)').forEach(node => {
+        const rect = node.getBoundingClientRect()
+        if (rect.top < window.innerHeight * .94 && rect.bottom > 72) {
+          if (node.classList.contains('reveal-line-text')) node.classList.add('is-visible')
+          else node.classList.add('scroll-reveal-visible')
+        }
+      })
+    }
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    update()
+    return () => { window.removeEventListener('scroll', update); window.removeEventListener('resize', update) }
+  }, [])
+  useEffect(() => {
+    if (reduceMotion) return
+    const nodes = [...document.querySelectorAll<HTMLElement>('.journey-item, .about-foot, .experience-entry, .skill-group, .cert-strip, .contact-form')]
+    const frames: number[] = []
+    nodes.forEach(node => {
+      node.classList.add('scroll-reveal-pending')
+      const rect = node.getBoundingClientRect()
+      if (rect.top < window.innerHeight && rect.bottom > 0) frames.push(requestAnimationFrame(() => node.classList.add('scroll-reveal-visible')))
+    })
+    return () => { frames.forEach(cancelAnimationFrame) }
+  }, [reduceMotion])
+  const navigate = (id: Section) => { setMenuOpen(false); scrollToSection(id) }
   const submitContact = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const name = String(formData.get('name') ?? '').trim()
-    const phone = String(formData.get('phone') ?? '').trim()
-    const email = String(formData.get('email') ?? '').trim()
-    const message = String(formData.get('message') ?? '').trim()
-    const errors: Partial<Record<'name' | 'phone' | 'email' | 'message', string>> = {}
-    if (!name) errors.name = 'Enter your name.'
-    else if (!/^[\p{L}]+(?:\s+[\p{L}]+)*$/u.test(name)) errors.name = 'Use letters and spaces only.'
-    if (phone && !/^\+?\d{7,15}$/.test(phone)) errors.phone = 'Use 7–15 digits with an optional + at the start. No spaces or symbols.'
-    if (!email) errors.email = 'Enter your email address.'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = 'Enter a valid email address.'
-    if (!message) errors.message = 'Add a short message.'
+    const normalized = Object.fromEntries(Object.entries(contactValues).map(([field, value]) => [field, normalizeContactField(field as ContactField, value)])) as ContactValues
+    const errors: ContactErrors = {
+      name: validateContactField('name', normalized.name),
+      phone: validateContactField('phone', normalized.phone),
+      email: validateContactField('email', normalized.email),
+      message: validateContactField('message', normalized.message),
+    }
+    setContactValues(normalized)
     setFormErrors(errors)
-    setSent(Object.keys(errors).length === 0)
+    const valid = !Object.values(errors).some(Boolean)
+    setSent(valid)
   }
-  const clearContactError = (field: 'name' | 'phone' | 'email' | 'message') => {
+  const updateContactField = (field: ContactField, value: string) => {
+    setContactValues(current => ({ ...current, [field]: value }))
     setFormErrors(current => ({ ...current, [field]: undefined }))
     setSent(false)
   }
-  const clampNav = (x: number, y: number, expanded = menuOpen) => { const edge = expanded ? 100 : 28; return { x: Math.max(edge, Math.min(window.innerWidth - edge, x)), y: Math.max(edge, Math.min(window.innerHeight - edge, y)) } }
+  const blurContactField = (field: ContactField) => {
+    const normalized = normalizeContactField(field, contactValues[field])
+    setContactValues(current => ({ ...current, [field]: normalized }))
+    setFormErrors(current => ({ ...current, [field]: validateContactField(field, normalized) }))
+  }
+  const clampNav = (x: number, y: number, expanded = menuOpen) => { const edge = expanded ? 100 : 90; return { x: Math.max(edge, Math.min(window.innerWidth - edge, x)), y: Math.max(edge, Math.min(window.innerHeight - edge, y)) } }
   const beginNavDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -445,56 +509,61 @@ function App() {
   }
   useEffect(() => { const resize = () => setNavPosition(p => clampNav(p.x, p.y, menuOpen)); window.addEventListener('resize', resize); return () => window.removeEventListener('resize', resize) }, [menuOpen])
   return <><a className="skip-link" href="#page-content">Skip to content</a><main id="page-content" className="app-shell">
-    <div className="ambient-grid" aria-hidden="true" />
-    <header className="topbar">
+    <header className="topbar"><LoadedWords>
       <button className="identity" onClick={() => navigate('home')} aria-label="Go to home"><span className="identity-mark">A<span>.</span></span><span className="identity-copy"><b>AKSHAR RATANPARA</b><small>SOFTWARE ENGINEER · AHMEDABAD, IN</small></span></button>
-      <div className="top-actions"><span className="availability"><i /> OPEN TO GOOD PROBLEMS</span><button className="theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}<span>{theme === 'dark' ? 'LIGHT' : 'DARK'}</span></button></div>
-    </header>
-    <div className="corner-meta"><span>PORTFOLIO / 2025—26</span><span className="meta-line" /><span>22°59′ N&nbsp; 72°35′ E</span></div>
+      <div className="top-actions"><button className="theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}<span>{theme === 'dark' ? 'LIGHT' : 'DARK'}</span></button></div>
+    </LoadedWords></header>
+    <div className="scroll-rings" ref={scrollRingsRef} aria-hidden="true"><span className="scroll-ring scroll-ring-outer" data-ring/><span className="scroll-ring scroll-ring-middle" data-ring/><span className="scroll-ring scroll-ring-inner" data-ring/></div>
 
-    <AnimatePresence mode="wait">
-      <motion.section key={active} className={`stage stage-${active}`} initial={reduceMotion ? false : { opacity: 0, filter: 'blur(8px)', scale: .985 }} animate={{ opacity: 1, filter: 'blur(0px)', scale: 1 }} exit={reduceMotion ? undefined : { opacity: 0, filter: 'blur(8px)', scale: 1.012 }} transition={{ duration: reduceMotion ? 0 : .42, ease: [.22, 1, .36, 1] }}>
-        <div className="stage-kicker"><span className="kicker-dot" /> {section.index} / 06 <span className="kicker-rule" /> {active === 'home' ? 'SOFTWARE · ROBOTICS · EMBEDDED' : section.label.toUpperCase()}</div>
-        <ParticleTitle text={active === 'home' ? 'AKSHAR' : active.toUpperCase()} className="particle-title" />
+    <section id="section-home" data-section="home" className="scroll-section stage stage-home">
+      {active === 'home' && <ParticleTitle text="AKSHAR" className="particle-title"/>}
+      <div className="hero-portrait"><div className="portrait-ring ring-one"/><div className="portrait-ring ring-two"/><PortraitParticles theme={theme}/><div className="portrait-crosshair">＋</div></div>
+      <LoadedWords><div className="hero-copy"><div className="hero-role">SOFTWARE ENGINEER</div><h1><RevealLine>Building where</RevealLine><RevealLine delay={.08}>software meets <em>matter.</em></RevealLine></h1><p>I’m Akshar — a software developer drawn to the moment code leaves the screen and starts moving something real.</p><button className="text-link" onClick={() => navigate('about')}>FOLLOW THE SIGNAL <ArrowDownRight size={17}/></button></div></LoadedWords>
+    </section>
 
-        {active === 'home' && <>
-          <div className="hero-portrait"><div className="portrait-ring ring-one"/><div className="portrait-ring ring-two"/><PortraitParticles theme={theme}/><div className="portrait-tag"><span>FIG. 01</span><span>HUMAN × MACHINE</span></div><div className="portrait-crosshair">＋</div></div>
-          <div className="hero-copy"><div className="hero-role">SOFTWARE ENGINEER <span>BASED IN AHMEDABAD, INDIA</span></div><h1>Building where<br/>software meets <em>matter.</em></h1><p>I’m Akshar — a software developer drawn to the moment code leaves the screen and starts moving something real.</p><button className="text-link" onClick={() => navigate('about')}>FOLLOW THE SIGNAL <ArrowDownRight size={17}/></button></div>
-          <div className="hero-side"><span>CS GRADUATE · INDUS UNIVERSITY</span><span className="vertical-rule"/><span>SOFTWARE / ROBOTICS / SYSTEMS</span></div>
-          <div className="hero-index"><b>01</b><span>THE<br/>ORIGIN</span></div>
-        </>}
+    <section id="section-about" data-section="about" className="scroll-section stage stage-about">
+      {active === 'about' && <ParticleTitle text="ABOUT" className="particle-title"/>}
+      <LoadedWords><div className="content-panel about-panel"><div className="section-intro"><span className="eyebrow">A PATH OF CURIOSITY</span><h1><RevealLine>From first principles</RevealLine><RevealLine delay={.08}>to <em>physical systems.</em></RevealLine></h1><p>Computer Science graduate, software engineer, and lifelong tinkerer. I’m interested in what happens when thoughtful software meets the physical world.</p></div><div className="journey-line">
+        {[['BEFORE 2019','01','CLASS X','Genius International School, Keshod, Junagadh','81.33%'],['2019 — 2021','02','CLASS XII · SCIENCE','Dev International School','80.92%'],['2021 — 2025','03','B.TECH · COMPUTER SCIENCE','Indus University, Ahmedabad','CGPA 8.48 / 10'],['FEB — MAY 2025','04','RESEARCH INTERN','Physical Research Laboratory','Real-time gamma–gamma DAQ'],['AUG 2025 — NOW','05','JUNIOR SOFTWARE DEVELOPER','Ingenious Minds Lab Solutions','Web applications · APIs · product UI']].map(x=><article className="journey-item" key={x[1]}><span className="journey-year">{x[0]}</span><span className="journey-node">{x[1]}</span><div><span className="eyebrow">{x[2]}</span><h3>{x[3]}</h3><p>{x[4]}</p></div></article>)}
+      </div><div className="about-foot"><GraduationCap size={17}/><span>GATE 2025 QUALIFIED · SCORE 331</span><span className="slash">/</span><span>ENGLISH · HINDI · GUJARATI · GERMAN A2</span></div></div></LoadedWords>
+    </section>
 
-        {active === 'about' && <div className="content-panel about-panel"><div className="section-intro"><span className="eyebrow">A PATH OF CURIOSITY</span><h1>From first principles<br/>to <em>physical systems.</em></h1><p>Computer Science graduate, software engineer, and lifelong tinkerer. I’m interested in what happens when thoughtful software meets the physical world.</p></div><div className="journey-line">
-          {[['BEFORE 2019','01','CLASS X','Genius International School, Keshod, Junagadh','81.33%'],['2019 — 2021','02','CLASS XII · SCIENCE','Dev International School','80.92%'],['2021 — 2025','03','B.TECH · COMPUTER SCIENCE','Indus University, Ahmedabad','CGPA 8.48 / 10'],['FEB — MAY 2025','04','RESEARCH INTERN','Physical Research Laboratory','Real-time gamma–gamma DAQ'],['AUG 2025 — NOW','05','JUNIOR SOFTWARE DEVELOPER','Ingenious Minds Lab Solutions','Web applications · APIs · product UI']].map(x => <article className="journey-item" key={x[1]}><span className="journey-year">{x[0]}</span><span className="journey-node">{x[1]}</span><div><span className="eyebrow">{x[2]}</span><h3>{x[3]}</h3><p>{x[4]}</p></div></article>)}
-        </div><div className="about-foot"><GraduationCap size={17}/><span>GATE 2025 QUALIFIED · SCORE 331</span><span className="slash">/</span><span>ENGLISH · HINDI · GUJARATI · GERMAN A2</span></div></div>}
+    <section id="section-projects" data-section="projects" className="scroll-section stage stage-projects">
+      {active === 'projects' && <ParticleTitle text="PROJECTS" className="particle-title"/>}
+      <LoadedWords><div className="content-panel projects-panel"><div className="section-intro"><span className="eyebrow">SELECTED BUILDS · 2024—25</span><h1><RevealLine>Curiosity,</RevealLine><RevealLine delay={.08}><em>made tangible.</em></RevealLine></h1><p>Systems that move, listen, visualise, or keep up when the data starts flowing.</p><a className="text-link" href="https://github.com/Akshar85" target="_blank" rel="noopener noreferrer">ALL REPOSITORIES <ArrowUpRight size={16}/></a></div><ProjectsShowcase/></div></LoadedWords>
+    </section>
 
-        {active === 'projects' && <div className="content-panel projects-panel"><div className="section-intro"><span className="eyebrow">SELECTED BUILDS · 2024—25</span><h1>Curiosity,<br/><em>made tangible.</em></h1><p>Systems that move, listen, visualise, or keep up when the data starts flowing.</p><a className="text-link" href="https://github.com/Akshar85" target="_blank" rel="noreferrer">ALL REPOSITORIES <ArrowUpRight size={16}/></a></div><div className="project-list">{projects.map(p=><a className="project-item" href={p.url} target="_blank" rel="noreferrer" key={p.n}><div className="project-top"><span>{p.n} / {p.category}</span><ArrowUpRight size={18}/></div><h3>{p.title}</h3><p>{p.description}</p><div className="project-stack">{p.stack}</div></a>)}</div></div>}
+    <section id="section-experience" data-section="experience" className="scroll-section stage stage-experience">
+      {active === 'experience' && <ParticleTitle text="EXPERIENCE" className="particle-title"/>}
+      <LoadedWords><div className="content-panel experience-panel"><div className="section-intro"><span className="eyebrow">THE WORK SO FAR</span><h1><RevealLine>Learning by</RevealLine><RevealLine delay={.08}><em>making it work.</em></RevealLine></h1><p>From research instrumentation to responsive product interfaces, my work follows the question: how can this be more reliable, useful, and clear?</p></div><div className="experience-list"><article className="experience-entry"><div className="exp-date">08.2025 — PRESENT<span>AHMEDABAD, IN</span></div><div className="exp-marker"><span/></div><div className="exp-detail"><span className="eyebrow">01 / PROFESSIONAL</span><h3>Junior Software Developer</h3><h4>Ingenious Minds Lab Solutions Pvt. Ltd.</h4><p>Building and maintaining responsive web applications across frontend and backend. Implementing Django features and REST API integrations, refining interfaces, and debugging application behaviour in an Agile team.</p><div className="tags"><span>PYTHON</span><span>DJANGO</span><span>REST API</span><span>JAVASCRIPT</span><span>GIT</span></div></div></article><article className="experience-entry"><div className="exp-date">02.2025 — 05.2025<span>AHMEDABAD, IN</span></div><div className="exp-marker"><span/></div><div className="exp-detail"><span className="eyebrow">02 / RESEARCH</span><h3>Research Intern</h3><h4>Physical Research Laboratory · Geosciences Division</h4><p>Engineered a real-time coincidence gamma–gamma data acquisition and visualisation system. Built a C++ acquisition engine with interrupt-driven GPIO reads and POSIX shared memory, plus WebSocket controls and live Dash visualisation. Replaced a legacy setup, sustaining up to 60 kHz in experimental use.</p><div className="tags"><span>C++</span><span>RASPBERRY PI</span><span>POSIX SHM</span><span>PYTHON DASH</span><span>WEBSOCKETS</span></div></div></article></div></div></LoadedWords>
+    </section>
 
-        {active === 'experience' && <div className="content-panel experience-panel"><div className="section-intro"><span className="eyebrow">THE WORK SO FAR</span><h1>Learning by<br/><em>making it work.</em></h1><p>From research instrumentation to responsive product interfaces, my work follows the question: how can this be more reliable, useful, and clear?</p></div><div className="experience-list"><article className="experience-entry"><div className="exp-date">08.2025 — PRESENT<span>AHMEDABAD, IN</span></div><div className="exp-marker"><span/></div><div className="exp-detail"><span className="eyebrow">01 / PROFESSIONAL</span><h3>Junior Software Developer</h3><h4>Ingenious Minds Lab Solutions Pvt. Ltd.</h4><p>Building and maintaining responsive web applications across frontend and backend. Implementing Django features and REST API integrations, refining interfaces, and debugging application behaviour in an Agile team.</p><div className="tags"><span>PYTHON</span><span>DJANGO</span><span>REST API</span><span>JAVASCRIPT</span><span>GIT</span></div></div></article><article className="experience-entry"><div className="exp-date">02.2025 — 05.2025<span>AHMEDABAD, IN</span></div><div className="exp-marker"><span/></div><div className="exp-detail"><span className="eyebrow">02 / RESEARCH</span><h3>Research Intern</h3><h4>Physical Research Laboratory · Geosciences Division</h4><p>Engineered a real-time coincidence gamma–gamma data acquisition and visualisation system. Built a C++ acquisition engine with interrupt-driven GPIO reads and POSIX shared memory, plus WebSocket controls and live Dash visualisation. Replaced a legacy setup, sustaining up to 60 kHz in experimental use.</p><div className="tags"><span>C++</span><span>RASPBERRY PI</span><span>POSIX SHM</span><span>PYTHON DASH</span><span>WEBSOCKETS</span></div></div></article></div></div>}
+    <section id="section-skills" data-section="skills" className="scroll-section stage stage-skills">
+      {active === 'skills' && <ParticleTitle text="SKILLS" className="particle-title"/>}
+      <LoadedWords><div className="content-panel skills-panel"><div className="section-intro"><span className="eyebrow">A TOOLKIT IN MOTION</span><h1><RevealLine>Across the</RevealLine><RevealLine delay={.08}><em>stack and circuit.</em></RevealLine></h1><p>Comfortable moving between an API, a thread, a sensor, and the interface that brings it together.</p></div><div className="skills-content"><SkillsOrbitSystem/><div className="cert-strip"><span className="eyebrow">CERTIFIED / LEARNING IN PUBLIC</span><p>AWS Academy Machine Learning Foundations <i/> AWS Cloud Computing <i/> Java Programming Masterclass <i/> Automate Everything with Python</p></div></div></div></LoadedWords>
+    </section>
 
-        {active === 'skills' && <div className="content-panel skills-panel"><div className="section-intro"><span className="eyebrow">A TOOLKIT IN MOTION</span><h1>Across the<br/><em>stack and circuit.</em></h1><p>Comfortable moving between an API, a thread, a sensor, and the interface that brings it together.</p><div className="skill-orbit"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><span className="orbit-core"><Cpu size={27}/></span><span className="orbit-label l1">CODE</span><span className="orbit-label l2">SIGNAL</span><span className="orbit-label l3">MOTION</span><i className="orbit-particle op1"/><i className="orbit-particle op2"/><i className="orbit-particle op3"/></div></div><div className="skill-groups">{skillGroups.map((g,i)=><div className="skill-group" key={g.name}><div className="skill-group-head"><span>0{i+1}</span><h3>{g.name}</h3><Wrench size={14}/></div><div className="skill-chips">{g.skills.map(s=><span key={s}>{s}</span>)}</div></div>)}<div className="cert-strip"><span className="eyebrow">CERTIFIED / LEARNING IN PUBLIC</span><p>AWS Academy Machine Learning Foundations <i/> AWS Cloud Computing <i/> Java Programming Masterclass <i/> Automate Everything with Python</p></div></div></div>}
+    <section id="section-contact" data-section="contact" className="scroll-section stage stage-contact">
+      {active === 'contact' && <ParticleTitle text="CONTACT" className="particle-title"/>}
+      <LoadedWords><div className="content-panel contact-panel"><div className="section-intro"><span className="eyebrow">OPEN CHANNEL</span><h1><RevealLine>Have a good</RevealLine><RevealLine delay={.08}><em>problem to solve?</em></RevealLine></h1><p>Let’s talk about software, robotics, or the interesting space between them.</p><div className="contact-direct"><a href="mailto:aksharratanapara@gmail.com"><Mail size={15}/> AKSHARRATANAPARA@GMAIL.COM <ArrowUpRight size={13}/></a><a href="https://www.linkedin.com/in/akshar85" target="_blank" rel="noreferrer"><AtSign size={15}/> LINKEDIN / AKSHAR85 <ArrowUpRight size={13}/></a></div></div><form className="contact-form" noValidate onSubmit={submitContact}>
+        <div className="form-heading"><span className="form-pulse"/> MESSAGE TERMINAL <span>LOCAL ONLY ? 01</span></div>
+        <label htmlFor="contact-name"><span>01 / YOUR NAME</span><div className="field-control"><input id="contact-name" name="name" required minLength={2} maxLength={100} placeholder="Name" autoComplete="name" value={contactValues.name} aria-invalid={!!formErrors.name} aria-describedby={formErrors.name ? 'contact-name-error' : undefined} onChange={event => updateContactField('name', event.target.value)} onBlur={() => blurContactField('name')}/>{formErrors.name && <small className="field-error" id="contact-name-error" role="alert">{formErrors.name}</small>}</div></label>
+        <label htmlFor="contact-phone"><span>02 / PHONE · OPTIONAL</span><div className="field-control"><input id="contact-phone" name="phone" type="tel" inputMode="tel" maxLength={32} placeholder="+1 (555) 123-4567" autoComplete="tel" value={contactValues.phone} aria-invalid={!!formErrors.phone} aria-describedby={formErrors.phone ? 'contact-phone-error' : undefined} onChange={event => updateContactField('phone', event.target.value)} onBlur={() => blurContactField('phone')}/>{formErrors.phone && <small className="field-error" id="contact-phone-error" role="alert">{formErrors.phone}</small>}</div></label>
+        <label htmlFor="contact-email"><span>03 / EMAIL</span><div className="field-control"><input id="contact-email" name="email" type="email" required maxLength={254} placeholder="you@example.com" autoComplete="email" value={contactValues.email} aria-invalid={!!formErrors.email} aria-describedby={formErrors.email ? 'contact-email-error' : undefined} onChange={event => updateContactField('email', event.target.value)} onBlur={() => blurContactField('email')}/>{formErrors.email && <small className="field-error" id="contact-email-error" role="alert">{formErrors.email}</small>}</div></label>
+        <label className="message-field" htmlFor="contact-message"><span>04 / MESSAGE</span><div className="field-control"><textarea id="contact-message" name="message" required placeholder="What are you working on?" rows={3} value={contactValues.message} aria-invalid={!!formErrors.message} aria-describedby={formErrors.message ? 'contact-message-error' : undefined} onChange={event => updateContactField('message', event.target.value)} onBlur={() => blurContactField('message')}/>{formErrors.message && <small className="field-error" id="contact-message-error" role="alert">{formErrors.message}</small>}</div></label>
+        <div className="form-bottom"><span aria-live="polite">{sent?'VALIDATION PASSED · USE EMAIL LINK TO SEND':'ALL REQUIRED FIELDS MUST BE VALID'}</span><button type="submit" disabled={!formValid}>PREPARE MESSAGE <ArrowUpRight size={15}/></button></div>
+        {sent && <p className="form-success" role="status">Your details are valid. This portfolio currently has no message server; email Akshar directly using the link beside the form.</p>}
+        <p className="form-note">This form validates in your browser and does not send or store messages.</p>
+      </form></div></LoadedWords>
+    </section>
 
-        {active === 'contact' && <div className="content-panel contact-panel"><div className="section-intro"><span className="eyebrow">OPEN CHANNEL</span><h1>Have a good<br/><em>problem to solve?</em></h1><p>Let’s talk about software, robotics, or the interesting space between them.</p><div className="contact-direct"><a href="mailto:aksharratanapara@gmail.com"><Mail size={15}/> AKSHARRATANAPARA@GMAIL.COM <ArrowUpRight size={13}/></a><a href="https://www.linkedin.com/in/akshar85" target="_blank" rel="noreferrer"><AtSign size={15}/> LINKEDIN / AKSHAR85 <ArrowUpRight size={13}/></a></div></div><form className="contact-form" noValidate onSubmit={submitContact}>
-          <div className="form-heading"><span className="form-pulse"/> MESSAGE TERMINAL <span>LOCAL ONLY ? 01</span></div>
-          <label htmlFor="contact-name"><span>01 / YOUR NAME</span><div className="field-control"><input id="contact-name" name="name" required placeholder="Name" autoComplete="name" aria-invalid={!!formErrors.name} aria-describedby={formErrors.name ? 'contact-name-error' : undefined} onChange={() => clearContactError('name')}/>{formErrors.name && <small className="field-error" id="contact-name-error" role="alert">{formErrors.name}</small>}</div></label>
-          <label htmlFor="contact-phone"><span>02 / PHONE</span><div className="field-control"><input id="contact-phone" name="phone" type="tel" inputMode="tel" maxLength={16} placeholder="+919876543210" autoComplete="tel" aria-invalid={!!formErrors.phone} aria-describedby={formErrors.phone ? 'contact-phone-error' : undefined} onChange={() => clearContactError('phone')}/>{formErrors.phone && <small className="field-error" id="contact-phone-error" role="alert">{formErrors.phone}</small>}</div></label>
-          <label htmlFor="contact-email"><span>03 / EMAIL</span><div className="field-control"><input id="contact-email" name="email" type="email" required placeholder="you@example.com" autoComplete="email" aria-invalid={!!formErrors.email} aria-describedby={formErrors.email ? 'contact-email-error' : undefined} onChange={() => clearContactError('email')}/>{formErrors.email && <small className="field-error" id="contact-email-error" role="alert">{formErrors.email}</small>}</div></label>
-          <label className="message-field" htmlFor="contact-message"><span>04 / MESSAGE</span><div className="field-control"><textarea id="contact-message" name="message" required placeholder="What are you working on?" rows={3} aria-invalid={!!formErrors.message} aria-describedby={formErrors.message ? 'contact-message-error' : undefined} onChange={() => clearContactError('message')}/>{formErrors.message && <small className="field-error" id="contact-message-error" role="alert">{formErrors.message}</small>}</div></label>
-          <div className="form-bottom"><span aria-live="polite">{sent?'MESSAGE READY ? PLEASE EMAIL DIRECTLY':'NO TRACKING ? NO THIRD-PARTY SCRIPTS'}</span><button type="submit">{sent?'READY':'PREPARE MESSAGE'} <ArrowUpRight size={15}/></button></div>
-          <p className="form-note">This prototype does not send messages yet. Use the email link to reach Akshar directly.</p>
-        </form></div>}
-      </motion.section>
-    </AnimatePresence>
-
-    <footer className="bottom-bar"><span className="footer-left"><span>© 2026</span><span className="footer-sep">/</span><span>AKSHAR RATANPARA</span></span><span className="footer-center"><i/> ENGINEERED WITH CURIOSITY</span><a className="github-link" href="https://github.com/Akshar85" target="_blank" rel="noreferrer"><Github size={15}/> GITHUB <ArrowUpRight size={13}/></a></footer>
-    {active === 'home' && <div className="nav-hint">{menuOpen?'SELECT A DESTINATION':'NAVIGATE THE SIGNAL'} <span>·</span> <kbd>←</kbd><kbd>→</kbd></div>}
-    <div className={`nav-wheel ${menuOpen?'is-open':''}`} role="navigation" aria-label="Section navigation" style={{ left: navPosition.x, top: navPosition.y }}>
+    <LoadedWords><footer className="bottom-bar"><span className="footer-left"><span>© 2026</span><span className="footer-sep">/</span><span>AKSHAR RATANPARA</span></span><span className="footer-center"><i/> ENGINEERED WITH CURIOSITY</span><a className="github-link" href="https://github.com/Akshar85" target="_blank" rel="noopener noreferrer"><Github size={15}/> GITHUB <ArrowUpRight size={13}/></a></footer></LoadedWords>
+    {active === 'home' && <LoadedWords><div className="nav-hint">{menuOpen?'SELECT A DESTINATION':'NAVIGATE THE SIGNAL'} <span>·</span> <kbd>←</kbd><kbd>→</kbd></div></LoadedWords>}
+    <LoadedWords><div className={`nav-wheel ${menuOpen?'is-open':''}`} role="navigation" aria-label="Section navigation" style={{ left: navPosition.x, top: navPosition.y }}>
       <div className="wheel-orbit"/>
       {sections.map((s,i)=>{const angle=(-150+i*60)*Math.PI/180; const x=Math.cos(angle)*58,y=Math.sin(angle)*58; const Icon=s.icon; return <button key={s.id} className={`wheel-item ${active===s.id?'selected':''}`} style={{'--x':`${x}px`,'--y':`${y}px`} as React.CSSProperties} onClick={()=>navigate(s.id)} aria-label={`Go to ${s.label}`} aria-current={active===s.id?'page':undefined} title={s.label}><Icon size={17}/><span>{s.index}</span></button>})}
       <button className="wheel-center" onPointerDown={beginNavDrag} onPointerMove={moveNavDrag} onPointerUp={endNavDrag} onPointerCancel={endNavDrag} onClick={()=>{if(skipNavClick.current){skipNavClick.current=false;return} const opening=!menuOpen; if(opening) setNavPosition(p=>clampNav(p.x,p.y,true)); setMenuOpen(opening)}} aria-label={menuOpen?'Close navigation. Drag to move':'Open navigation. Drag to move'} aria-expanded={menuOpen}>{menuOpen?<X size={22}/>:<><span className="center-core"><Orbit size={21}/></span><small>MENU</small></>}</button>
-    </div>
-    <div className="side-rail"><span>SCROLL / SELECT</span><span className="rail-line"/><span>{section.index}</span></div>
-    <ParticleMorphLayer active={active} theme={theme} />
+    </div></LoadedWords>
   </main></>
 }
 
