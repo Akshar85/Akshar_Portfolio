@@ -51,6 +51,8 @@
 .contact-form .form-bottom button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .form-success{margin:12px 0 0;padding:10px 12px;border-left:2px solid var(--accent);background:var(--accent-fill);color:var(--fg);font-size:10px;line-height:1.5}
 .contact-form .field-error{max-width:100%;overflow-wrap:anywhere}
+.contact-honeypot{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+.form-error-summary{margin:12px 0 0;padding:10px 12px;border-left:2px solid var(--error);background:color-mix(in srgb,var(--error) 8%,transparent);color:var(--fg);font-size:13px;line-height:1.5}
 @media(max-width:700px){.scroll-rings{right:-52vw;width:112vw;opacity:.13}.scroll-ring:after{width:5px;height:5px}.form-success{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.scroll-rings{will-change:auto}}
 

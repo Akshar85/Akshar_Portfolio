@@ -46,4 +46,15 @@ Certificate/                      Certification source files
 
 ## Contact form note
 
-The form currently validates entries in the browser and displays a ready state. It does not transmit or store messages. Use the displayed email link to contact Akshar directly.
+The contact form validates in the browser and again on the server, then sends messages to `aksharratanapara@gmail.com` through Gmail SMTP. It only accepts same-origin POST requests, has a small request-body limit and a honeypot field, and never accepts a recipient address from the browser.
+
+### Configure SMTP locally
+
+1. Enable 2-Step Verification on the Google account used to send mail.
+2. Create a Google App Password for this project (when available).
+3. In the root `.env` file, set `SMTP_USER` to the full Gmail address and paste the App Password into `SMTP_PASS`.
+4. Restart `npm run dev` after changing the environment file.
+
+`SMTP_USER` uses the Gmail address because Gmail SMTP authenticates with the full account address. `Akshar` is used as the sender display name. Do not add a `VITE_` prefix to either setting; SMTP credentials must stay on the server. `.env` is ignored by Git. For the live Vercel deployment, add `SMTP_USER` and `SMTP_PASS` under the project’s Environment Variables settings for each environment and redeploy. Do not upload the local `.env` file.
+
+The SMTP connection uses implicit TLS on port 465, requires TLS 1.2 or newer, and verifies the server certificate. The `.env` file itself is plain text on your computer, so keep the App Password out of source control and use Vercel’s encrypted environment-variable storage for deployment.

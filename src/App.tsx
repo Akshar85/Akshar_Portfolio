@@ -2,6 +2,7 @@ import { Children, cloneElement, isValidElement, useEffect, useRef, useState } f
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowDownRight, ArrowUpRight, AtSign, BriefcaseBusiness, Github, GraduationCap, House, Mail, Moon, Orbit, Sun, UserRound, Waypoints, X } from 'lucide-react'
 import ParticleTitle from './components/ui/particle-title'
+import { normalizeContactValues, normalizeContactField, validateContactField, validateContactValues, type ContactErrors, type ContactField, type ContactValues } from './contactValidation'
 
 type Section = 'home' | 'about' | 'projects' | 'experience' | 'skills' | 'contact'
 const sections: { id: Section; label: string; icon: typeof House; index: string }[] = [
@@ -85,48 +86,12 @@ const skillGroups = [
   { name: 'TOOLS', skills: ['Git', 'Three.js', 'Plotly / Dash', 'PyQt5', 'MySQL', 'AWS'] },
 ]
 
-type ContactField = 'name' | 'phone' | 'email' | 'message'
-type ContactValues = Record<ContactField, string>
-type ContactErrors = Partial<Record<ContactField, string>>
-
 function readSavedTheme(): 'dark' | 'light' {
   try {
     return typeof window !== 'undefined' && window.localStorage.getItem('akshar-theme') === 'light' ? 'light' : 'dark'
   } catch {
     return 'dark'
   }
-}
-
-const normalizeContactField = (field: ContactField, value: string) => {
-  const trimmed = value.trim()
-  return field === 'email' ? trimmed.replace(/\.+$/, '') : trimmed
-}
-
-function validateContactField(field: ContactField, rawValue: string): string | undefined {
-  const value = normalizeContactField(field, rawValue)
-  if (field === 'name') {
-    if (!value) return 'Enter your name.'
-    if (value.length < 2) return 'Name must be at least 2 characters.'
-    if (value.length > 100) return 'Name must be 100 characters or fewer.'
-    if (!/^[\p{L}\p{M} .’'-]+$/u.test(value)) return 'Use letters, spaces, hyphens, apostrophes, or periods only.'
-  }
-  if (field === 'phone' && value) {
-    if (!/^\+?[\d\s()-]+$/.test(value)) return 'Use digits, spaces, hyphens, parentheses, and an optional leading +.'
-    const digits = value.replace(/\D/g, '')
-    if (digits.length < 7 || digits.length > 15) return 'Enter 7–15 digits.'
-    if (/^(\d)\1+$/.test(digits)) return 'Enter a phone number with more than one distinct digit.'
-  }
-  if (field === 'email') {
-    if (!value) return 'Enter your email address.'
-    if (value.length > 254) return 'Email must be 254 characters or fewer.'
-    if (/\s/.test(value) || (value.match(/@/g) ?? []).length !== 1 || value.includes('..')) return 'Enter a valid email address.'
-    const [local, domain] = value.split('@')
-    if (!local || local.length > 64 || local.startsWith('.') || local.endsWith('.') || !domain?.includes('.')) return 'Enter a valid email address.'
-    const labels = domain.split('.')
-    if (labels.some(label => !label || label.length > 63 || !/^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i.test(label))) return 'Enter a valid email address.'
-  }
-  if (field === 'message' && !value) return 'Add a short message.'
-  return undefined
 }
 
 function SkillsParticleSphere() {
@@ -359,9 +324,12 @@ function App() {
   const navDrag = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null)
   const skipNavClick = useRef(false)
   const [sent, setSent] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const formStartedAt = useRef(Date.now())
   const [contactValues, setContactValues] = useState<ContactValues>({ name: '', phone: '', email: '', message: '' })
   const [formErrors, setFormErrors] = useState<ContactErrors>({})
-  const formValid = !validateContactField('name', contactValues.name) && !validateContactField('phone', contactValues.phone) && !validateContactField('email', contactValues.email) && !validateContactField('message', contactValues.message)
+  const formValid = !Object.values(validateContactValues(contactValues)).some(Boolean)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#101010' : '#fffdf9')
@@ -464,24 +432,42 @@ function App() {
     return () => { frames.forEach(cancelAnimationFrame) }
   }, [reduceMotion])
   const navigate = (id: Section) => { setMenuOpen(false); scrollToSection(id) }
-  const submitContact = (event: React.FormEvent<HTMLFormElement>) => {
+  const submitContact = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const normalized = Object.fromEntries(Object.entries(contactValues).map(([field, value]) => [field, normalizeContactField(field as ContactField, value)])) as ContactValues
-    const errors: ContactErrors = {
-      name: validateContactField('name', normalized.name),
-      phone: validateContactField('phone', normalized.phone),
-      email: validateContactField('email', normalized.email),
-      message: validateContactField('message', normalized.message),
-    }
+    const form = event.currentTarget
+    const normalized = normalizeContactValues(contactValues)
+    const errors = validateContactValues(normalized)
     setContactValues(normalized)
     setFormErrors(errors)
-    const valid = !Object.values(errors).some(Boolean)
-    setSent(valid)
+    if (Object.values(errors).some(Boolean)) return
+    setSubmitting(true)
+    setSent(false)
+    setSubmitError('')
+    const trap = new FormData(form).get('website')
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...normalized, website: typeof trap === 'string' ? trap : '', formStartedAt: formStartedAt.current }),
+      })
+      const result = await response.json().catch(() => ({})) as { error?: string; errors?: ContactErrors }
+      if (!response.ok) {
+        if (result.errors) setFormErrors(result.errors)
+        setSubmitError(result.error || 'The message could not be sent. Please try again or email Akshar directly.')
+        return
+      }
+      setSent(true)
+    } catch {
+      setSubmitError('The message could not be sent. Please check your connection or email Akshar directly.')
+    } finally {
+      setSubmitting(false)
+    }
   }
   const updateContactField = (field: ContactField, value: string) => {
     setContactValues(current => ({ ...current, [field]: value }))
     setFormErrors(current => ({ ...current, [field]: undefined }))
     setSent(false)
+    setSubmitError('')
   }
   const blurContactField = (field: ContactField) => {
     const normalized = normalizeContactField(field, contactValues[field])
@@ -546,14 +532,16 @@ function App() {
     <section id="section-contact" data-section="contact" className="scroll-section stage stage-contact">
       {active === 'contact' && <ParticleTitle text="CONTACT" className="particle-title"/>}
       <LoadedWords><div className="content-panel contact-panel"><div className="section-intro"><span className="eyebrow">OPEN CHANNEL</span><h1><RevealLine>Have a good</RevealLine><RevealLine delay={.08}><em>problem to solve?</em></RevealLine></h1><p>Let’s talk about software, robotics, or the interesting space between them.</p><div className="contact-direct"><a href="mailto:aksharratanapara@gmail.com"><Mail size={15}/> AKSHARRATANAPARA@GMAIL.COM <ArrowUpRight size={13}/></a><a href="https://www.linkedin.com/in/akshar85" target="_blank" rel="noreferrer"><AtSign size={15}/> LINKEDIN / AKSHAR85 <ArrowUpRight size={13}/></a></div></div><form className="contact-form" noValidate onSubmit={submitContact}>
-        <div className="form-heading"><span className="form-pulse"/> MESSAGE TERMINAL <span>LOCAL ONLY ? 01</span></div>
+        <div className="form-heading"><span className="form-pulse"/> SECURE MAIL / SMTP <span>TLS · AUTH</span></div>
+        <div className="contact-honeypot" aria-hidden="true"><label htmlFor="contact-website">Leave this field empty</label><input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" /></div>
         <label htmlFor="contact-name"><span>01 / YOUR NAME</span><div className="field-control"><input id="contact-name" name="name" required minLength={2} maxLength={100} placeholder="Name" autoComplete="name" value={contactValues.name} aria-invalid={!!formErrors.name} aria-describedby={formErrors.name ? 'contact-name-error' : undefined} onChange={event => updateContactField('name', event.target.value)} onBlur={() => blurContactField('name')}/>{formErrors.name && <small className="field-error" id="contact-name-error" role="alert">{formErrors.name}</small>}</div></label>
         <label htmlFor="contact-phone"><span>02 / PHONE · OPTIONAL</span><div className="field-control"><input id="contact-phone" name="phone" type="tel" inputMode="tel" maxLength={32} placeholder="+1 (555) 123-4567" autoComplete="tel" value={contactValues.phone} aria-invalid={!!formErrors.phone} aria-describedby={formErrors.phone ? 'contact-phone-error' : undefined} onChange={event => updateContactField('phone', event.target.value)} onBlur={() => blurContactField('phone')}/>{formErrors.phone && <small className="field-error" id="contact-phone-error" role="alert">{formErrors.phone}</small>}</div></label>
         <label htmlFor="contact-email"><span>03 / EMAIL</span><div className="field-control"><input id="contact-email" name="email" type="email" required maxLength={254} placeholder="you@example.com" autoComplete="email" value={contactValues.email} aria-invalid={!!formErrors.email} aria-describedby={formErrors.email ? 'contact-email-error' : undefined} onChange={event => updateContactField('email', event.target.value)} onBlur={() => blurContactField('email')}/>{formErrors.email && <small className="field-error" id="contact-email-error" role="alert">{formErrors.email}</small>}</div></label>
-        <label className="message-field" htmlFor="contact-message"><span>04 / MESSAGE</span><div className="field-control"><textarea id="contact-message" name="message" required placeholder="What are you working on?" rows={3} value={contactValues.message} aria-invalid={!!formErrors.message} aria-describedby={formErrors.message ? 'contact-message-error' : undefined} onChange={event => updateContactField('message', event.target.value)} onBlur={() => blurContactField('message')}/>{formErrors.message && <small className="field-error" id="contact-message-error" role="alert">{formErrors.message}</small>}</div></label>
-        <div className="form-bottom"><span aria-live="polite">{sent?'VALIDATION PASSED · USE EMAIL LINK TO SEND':'ALL REQUIRED FIELDS MUST BE VALID'}</span><button type="submit" disabled={!formValid}>PREPARE MESSAGE <ArrowUpRight size={15}/></button></div>
-        {sent && <p className="form-success" role="status">Your details are valid. This portfolio currently has no message server; email Akshar directly using the link beside the form.</p>}
-        <p className="form-note">This form validates in your browser and does not send or store messages.</p>
+        <label className="message-field" htmlFor="contact-message"><span>04 / MESSAGE</span><div className="field-control"><textarea id="contact-message" name="message" required maxLength={5000} placeholder="What are you working on?" rows={3} value={contactValues.message} aria-invalid={!!formErrors.message} aria-describedby={formErrors.message ? 'contact-message-error' : undefined} onChange={event => updateContactField('message', event.target.value)} onBlur={() => blurContactField('message')}/>{formErrors.message && <small className="field-error" id="contact-message-error" role="alert">{formErrors.message}</small>}</div></label>
+        <div className="form-bottom"><span aria-live="polite">{submitting?'SENDING SECURELY…':sent?'MESSAGE SENT · THANK YOU':submitError?'SEND FAILED · PLEASE TRY AGAIN':'ALL REQUIRED FIELDS MUST BE VALID'}</span><button type="submit" disabled={!formValid || submitting}>{submitting?'SENDING…':'SEND MESSAGE'} <ArrowUpRight size={15}/></button></div>
+        {submitError && <p className="form-error-summary" role="alert">{submitError}</p>}
+        {sent && <p className="form-success" role="status">Your message has been sent to Akshar.</p>}
+        <p className="form-note">Messages are sent directly to Akshar through encrypted SMTP.</p>
       </form></div></LoadedWords>
     </section>
 
